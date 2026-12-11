@@ -3,5 +3,7 @@ package-as: BloodyCrit
 ignore:
   - .gitignore
   - .pkgmeta
+  - .github
   - README.md
   - generate_textures.py
+  - CurseForge_Assets

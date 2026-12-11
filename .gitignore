@@ -15,4 +15,4 @@ desktop.ini
 # Temporary previews / backups
 *.tmp
 *.bak
-preview*.png
+/preview*.png
