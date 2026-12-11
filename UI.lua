@@ -93,10 +93,6 @@ local function GetThemeKey()
     return "blood"
 end
 
-local function GetTheme()
-    return THEMES[GetThemeKey()]
-end
-
 local function GetCastClassRGB()
     if ns.GetPlayerClassCastAccent then
         local c = ns.GetPlayerClassCastAccent()
@@ -104,7 +100,33 @@ local function GetCastClassRGB()
             return c[1], c[2], c[3]
         end
     end
-    return 0.220, 0.741, 0.973
+    return 1.00, 0.89, 0.44
+end
+
+local function GetThemeByKey(key)
+    if key == "cast" then
+        local r, g, b = GetCastClassRGB()
+        local hex = string.format("%02X%02X%02X",
+            math.floor(r * 255 + 0.5),
+            math.floor(g * 255 + 0.5),
+            math.floor(b * 255 + 0.5)
+        )
+        return {
+            accent        = { r, g, b, 1.00 },
+            accentDark    = { r * 0.42, g * 0.42, b * 0.42, 1.00 },
+            accentHover   = { r * 0.58, g * 0.58, b * 0.58, 1.00 },
+            accentPressed = { r * 0.30, g * 0.30, b * 0.30, 1.00 },
+            accentBright  = { math.min(1.0, r * 0.75 + 0.25), math.min(1.0, g * 0.75 + 0.25), math.min(1.0, b * 0.75 + 0.25), 1.00 },
+            accentSubtle  = { r * 0.16, g * 0.16, b * 0.16, 0.95 },
+            border        = { math.max(0.14, r * 0.40), math.max(0.14, g * 0.40), math.max(0.14, b * 0.40), 1.00 },
+            hex           = hex,
+        }
+    end
+    return THEMES[key] or THEMES.blood
+end
+
+local function GetTheme()
+    return GetThemeByKey(GetThemeKey())
 end
 
 local function ApplyBackdrop(frame, bgColor, borderColor)
@@ -424,7 +446,7 @@ local function CreateStyleCardDeck(parent, yOffset)
         local cr, cg, cb = GetCastClassRGB()
         for i = 1, #cards do
             local card = cards[i]
-            local th = THEMES[card.themeKey]
+            local th = GetThemeByKey(card.themeKey)
             local isSelected = (card.themeKey == activeKey)
 
             if card.themeKey == "cast" and card.iconMain then
@@ -495,8 +517,9 @@ local function CreateStyleCardDeck(parent, yOffset)
 
         card:SetScript("OnEnter", function(self)
             if GetThemeKey() ~= self.themeKey then
+                local hth = GetThemeByKey(self.themeKey)
                 self:SetBackdropColor(C.BG_ELEVATED[1], C.BG_ELEVATED[2], C.BG_ELEVATED[3], 1.0)
-                self:SetBackdropBorderColor(th.accent[1], th.accent[2], th.accent[3], 0.75)
+                self:SetBackdropBorderColor(hth.accent[1], hth.accent[2], hth.accent[3], 0.75)
                 self.label:SetTextColor(C.TEXT_BRIGHT[1], C.TEXT_BRIGHT[2], C.TEXT_BRIGHT[3], 1.0)
             end
         end)
@@ -583,64 +606,59 @@ local function CreateStrataRow(parent, yOffset)
     label:SetTextColor(C.TEXT[1], C.TEXT[2], C.TEXT[3], 1.0)
 
     local tray = CreateFrame("Frame", nil, row, "BackdropTemplate")
-    tray:SetSize(172, 24)
+    tray:SetSize(230, 24)
     tray:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     ApplyBackdrop(tray, C.BG_TRACK, C.HAIRLINE)
 
-    local btnBg = CreateFrame("Button", nil, tray, "BackdropTemplate")
-    btnBg:SetSize(92, 20)
-    btnBg:SetPoint("LEFT", tray, "LEFT", 2, 0)
-    local bgLabel = btnBg:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    bgLabel:SetPoint("CENTER")
-
-    local btnLow = CreateFrame("Button", nil, tray, "BackdropTemplate")
-    btnLow:SetSize(74, 20)
-    btnLow:SetPoint("RIGHT", tray, "RIGHT", -2, 0)
-    local lowLabel = btnLow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    lowLabel:SetPoint("CENTER")
+    local strataButtons = {}
+    local strataSpecs = {
+        { key = "TOOLTIP",    labelKey = "STRATA_FRONT" },
+        { key = "HIGH",       labelKey = "STRATA_MID" },
+        { key = "BACKGROUND", labelKey = "STRATA_BACKGROUND" },
+    }
 
     local function UpdateButtons()
         local th = GetTheme()
-        local isBg = ((ns.db and ns.db.strata) or "BACKGROUND") == "BACKGROUND"
-        ApplyBackdrop(btnBg, isBg and th.accentDark or C.BG_TRACK, isBg and th.accent or C.BG_TRACK)
-        bgLabel:SetTextColor(
-            isBg and C.TEXT_BRIGHT[1] or C.TEXT_MUTED[1],
-            isBg and C.TEXT_BRIGHT[2] or C.TEXT_MUTED[2],
-            isBg and C.TEXT_BRIGHT[3] or C.TEXT_MUTED[3],
-            1.0
-        )
-        ApplyBackdrop(btnLow, (not isBg) and th.accentDark or C.BG_TRACK, (not isBg) and th.accent or C.BG_TRACK)
-        lowLabel:SetTextColor(
-            (not isBg) and C.TEXT_BRIGHT[1] or C.TEXT_MUTED[1],
-            (not isBg) and C.TEXT_BRIGHT[2] or C.TEXT_MUTED[2],
-            (not isBg) and C.TEXT_BRIGHT[3] or C.TEXT_MUTED[3],
-            1.0
-        )
+        local current = (ns.db and ns.db.strata) or "TOOLTIP"
+        for i = 1, #strataButtons do
+            local entry = strataButtons[i]
+            local isSel = (current == entry.key)
+            ApplyBackdrop(entry.btn, isSel and th.accentDark or C.BG_TRACK, isSel and th.accent or C.BG_TRACK)
+            entry.lbl:SetTextColor(
+                isSel and C.TEXT_BRIGHT[1] or C.TEXT_MUTED[1],
+                isSel and C.TEXT_BRIGHT[2] or C.TEXT_MUTED[2],
+                isSel and C.TEXT_BRIGHT[3] or C.TEXT_MUTED[3],
+                1.0
+            )
+        end
     end
 
-    btnBg:SetScript("OnClick", function()
-        if ns.db then
-            ns.db.strata = "BACKGROUND"
-            if ns.ApplyEngineSettings then ns.ApplyEngineSettings() end
-            UpdateButtons()
-        end
-    end)
-    btnLow:SetScript("OnClick", function()
-        if ns.db then
-            ns.db.strata = "LOW"
-            if ns.ApplyEngineSettings then ns.ApplyEngineSettings() end
-            UpdateButtons()
-        end
-    end)
+    for i = 1, #strataSpecs do
+        local spec = strataSpecs[i]
+        local btn = CreateFrame("Button", nil, tray, "BackdropTemplate")
+        btn:SetSize(74, 20)
+        btn:SetPoint("LEFT", tray, "LEFT", 2 + (i - 1) * 76, 0)
+        local lbl = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        lbl:SetPoint("CENTER")
+        btn:SetScript("OnClick", function()
+            if ns.db then
+                ns.db.strata = spec.key
+                ns.db.strataVersion = 2
+                if ns.ApplyEngineSettings then ns.ApplyEngineSettings() end
+                UpdateButtons()
+            end
+        end)
+        AttachTooltip(btn, function() return "OPT_STRATA" end, function() return "OPT_STRATA_TIP" end)
+        strataButtons[i] = { key = spec.key, labelKey = spec.labelKey, btn = btn, lbl = lbl }
+    end
 
     AttachTooltip(row, function() return "OPT_STRATA" end, function() return "OPT_STRATA_TIP" end)
-    AttachTooltip(btnBg, function() return "OPT_STRATA" end, function() return "OPT_STRATA_TIP" end)
-    AttachTooltip(btnLow, function() return "OPT_STRATA" end, function() return "OPT_STRATA_TIP" end)
 
     table.insert(localeUpdaters, function()
         label:SetText(ns.L("OPT_STRATA"))
-        bgLabel:SetText(ns.L("STRATA_BACKGROUND"))
-        lowLabel:SetText(ns.L("STRATA_LOW"))
+        for i = 1, #strataButtons do
+            strataButtons[i].lbl:SetText(ns.L(strataButtons[i].labelKey))
+        end
     end)
     table.insert(valueUpdaters, UpdateButtons)
     table.insert(themeUpdaters, UpdateButtons)
@@ -661,7 +679,8 @@ end
 local function BuildConfigFrame()
     local frame = CreateFrame("Frame", "BloodyCritConfigFrame", UIParent, "BackdropTemplate")
     frame:SetSize(440, 456)
-    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameStrata("TOOLTIP")
+    frame:SetFrameLevel(900)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetMovable(true)
@@ -819,6 +838,104 @@ local function BuildConfigFrame()
     -- Visual Style 4-Card Deck
     CreateStyleCardDeck(frame, -64)
 
+    -- Compact Cast Color Swatch Bar (shown only when Cast mode is active)
+    local castColorBar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    castColorBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -130)
+    castColorBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -130)
+    castColorBar:SetHeight(34)
+    ApplyBackdrop(castColorBar, C.BG_SURFACE, C.HAIRLINE)
+    castColorBar:Hide()
+
+    local ccLabel = castColorBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ccLabel:SetPoint("LEFT", castColorBar, "LEFT", 12, 0)
+    ccLabel:SetTextColor(C.TEXT[1], C.TEXT[2], C.TEXT[3], 1.0)
+
+    local ccAutoBtn = CreateFrame("Button", nil, castColorBar, "BackdropTemplate")
+    ccAutoBtn:SetSize(48, 22)
+    ccAutoBtn:SetPoint("RIGHT", castColorBar, "RIGHT", -222, 0)
+    local ccAutoLbl = ccAutoBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ccAutoLbl:SetPoint("CENTER")
+
+    local SWATCH_SPECS = {
+        { key = "holy",      labelKey = "CAST_COLOR_HOLY",      rgb = { 1.00, 0.89, 0.38 } },
+        { key = "celestial", labelKey = "CAST_COLOR_CELESTIAL", rgb = { 0.96, 0.97, 1.00 } },
+        { key = "fire",      labelKey = "CAST_COLOR_FIRE",      rgb = { 1.00, 0.46, 0.12 } },
+        { key = "frost",     labelKey = "CAST_COLOR_FROST",     rgb = { 0.24, 0.78, 1.00 } },
+        { key = "shadow",    labelKey = "CAST_COLOR_SHADOW",    rgb = { 0.72, 0.34, 1.00 } },
+        { key = "nature",    labelKey = "CAST_COLOR_NATURE",    rgb = { 0.56, 0.94, 0.26 } },
+        { key = "crimson",   labelKey = "CAST_COLOR_CRIMSON",   rgb = { 1.00, 0.24, 0.30 } },
+    }
+    local swatchButtons = {}
+
+    local function UpdateCastColorBar()
+        local cur = (ns.db and ns.db.castColor) or "auto"
+        local th = GetTheme()
+        local isAuto = (cur == "auto")
+        ApplyBackdrop(ccAutoBtn, isAuto and th.accentDark or C.BG_TRACK, isAuto and th.accent or C.HAIRLINE)
+        ccAutoLbl:SetTextColor(
+            isAuto and C.TEXT_BRIGHT[1] or C.TEXT_MUTED[1],
+            isAuto and C.TEXT_BRIGHT[2] or C.TEXT_MUTED[2],
+            isAuto and C.TEXT_BRIGHT[3] or C.TEXT_MUTED[3],
+            1.0
+        )
+        for i = 1, #swatchButtons do
+            local entry = swatchButtons[i]
+            local isSel = (cur == entry.key)
+            if isSel then
+                ApplyBackdrop(entry.btn, C.BG_ELEVATED, { 1.0, 1.0, 1.0, 1.0 })
+            else
+                ApplyBackdrop(entry.btn, C.BG_TRACK, C.HAIRLINE)
+            end
+            entry.fill:SetVertexColor(entry.rgb[1], entry.rgb[2], entry.rgb[3], isSel and 1.0 or 0.82)
+        end
+    end
+
+    ccAutoBtn:SetScript("OnClick", function()
+        if ns.SetCastColor then
+            ns.SetCastColor("auto", true)
+        end
+        if ns.TriggerTestCrit then
+            ns.TriggerTestCrit()
+        end
+    end)
+    AttachTooltip(ccAutoBtn, function() return "CAST_COLOR_AUTO" end, function() return "CAST_COLOR_AUTO_TIP" end)
+
+    for i = 1, #SWATCH_SPECS do
+        local spec = SWATCH_SPECS[i]
+        local swBtn = CreateFrame("Button", nil, castColorBar, "BackdropTemplate")
+        swBtn:SetSize(24, 22)
+        swBtn:SetPoint("RIGHT", castColorBar, "RIGHT", -12 - (#SWATCH_SPECS - i) * 30, 0)
+
+        local fill = swBtn:CreateTexture(nil, "ARTWORK")
+        fill:SetTexture(WHITE8X8)
+        fill:SetPoint("TOPLEFT", swBtn, "TOPLEFT", 3, -3)
+        fill:SetPoint("BOTTOMRIGHT", swBtn, "BOTTOMRIGHT", -3, 3)
+
+        swBtn:SetScript("OnClick", function()
+            if ns.SetCastColor then
+                ns.SetCastColor(spec.key, true)
+            end
+            if ns.TriggerTestCrit then
+                ns.TriggerTestCrit()
+            end
+        end)
+        swBtn:SetScript("OnEnter", function(self)
+            self:SetBackdropBorderColor(1, 1, 1, 0.9)
+        end)
+        swBtn:SetScript("OnLeave", function()
+            UpdateCastColorBar()
+        end)
+        AttachTooltip(swBtn, nil, function() return spec.labelKey end)
+        swatchButtons[i] = { key = spec.key, rgb = spec.rgb, btn = swBtn, fill = fill }
+    end
+
+    table.insert(localeUpdaters, function()
+        ccLabel:SetText(ns.L("CAST_COLOR_LABEL"))
+        ccAutoLbl:SetText(ns.L("CAST_COLOR_AUTO"))
+    end)
+    table.insert(valueUpdaters, UpdateCastColorBar)
+    table.insert(themeUpdaters, UpdateCastColorBar)
+
     -- Segmented 2-Tab Navigation Bar
     local tabTray = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     tabTray:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -132)
@@ -851,7 +968,7 @@ local function BuildConfigFrame()
     ApplyBackdrop(sliderCard, C.BG_SURFACE, C.HAIRLINE)
 
     CreateModernSlider(sliderCard, -12,  "SLIDER_OPACITY",  "maxOpacity",   0.10, 1.00, 0.01, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
-    CreateModernSlider(sliderCard, -51,  "SLIDER_SIZE",     "splatterSize", 0.30, 1.50, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
+    CreateModernSlider(sliderCard, -51,  "SLIDER_SIZE",     "splatterSize", 0.30, 2.00, 0.05, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
     CreateModernSlider(sliderCard, -90,  "SLIDER_DEADZONE", "deadZone",     0.00, 0.60, 0.01, function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end)
     CreateModernSlider(sliderCard, -129, "SLIDER_DURATION", "duration",     0.80, 4.00, 0.10, function(v) return string.format("%.1fs", v) end)
 
@@ -943,6 +1060,21 @@ local function BuildConfigFrame()
         local key = GetThemeKey()
         local th = GetTheme()
 
+        -- Dynamically show/hide Cast Color Bar & adjust window height smoothly
+        local showCastColors = (key == "cast")
+        castColorBar:SetShown(showCastColors)
+        local extraY = showCastColors and 42 or 0
+        frame:SetHeight(456 + extraY)
+        tabTray:ClearAllPoints()
+        tabTray:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -132 - extraY)
+        tabTray:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -132 - extraY)
+        tabPage1:ClearAllPoints()
+        tabPage1:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -170 - extraY)
+        tabPage1:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -170 - extraY)
+        tabPage2:ClearAllPoints()
+        tabPage2:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -170 - extraY)
+        tabPage2:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -16, -170 - extraY)
+
         frame:SetBackdropBorderColor(th.border[1], th.border[2], th.border[3], 1.0)
         badge:SetBackdropBorderColor(th.border[1], th.border[2], th.border[3], 1.0)
 
@@ -967,7 +1099,7 @@ local function BuildConfigFrame()
         elseif key == "cast" then
             local cr, cg, cb = GetCastClassRGB()
             topAccentLeft:SetVertexColor(cr, cg, cb, 1.0)
-            topAccentRight:SetVertexColor(THEMES.cast.accentBright[1], THEMES.cast.accentBright[2], THEMES.cast.accentBright[3], 1.0)
+            topAccentRight:SetVertexColor(th.accentBright[1], th.accentBright[2], th.accentBright[3], 1.0)
         else
             topAccentLeft:SetVertexColor(th.accent[1], th.accent[2], th.accent[3], 1.0)
             topAccentRight:SetVertexColor(th.accent[1], th.accent[2], th.accent[3], 1.0)

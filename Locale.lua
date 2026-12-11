@@ -29,7 +29,21 @@ local LOCALES = {
         THEME_BLOOD_TIP        = "Translucent arterial blood projected onto the screen glass with real gravity drips.",
         THEME_POISON_TIP       = "Flashy translucent acid-lime venom droplets & trickles on the screen glass.",
         THEME_MIX_TIP          = "Rogue Hybrid: poison on Nature crits (e.g. Instant Poison), 50/50 blood & poison on physical crits.",
-        THEME_CAST_TIP         = "Caster optical flares & sparks (additive light) adapted to your class & spell school (Paladin/Priest Light, Warlock Demon Orange, Frost/Fire/Arcane Mage, etc.).",
+        THEME_CAST_TIP         = "Caster optical flares & sparks (additive light) adapted to your class & spell school, or pick any color below.",
+
+        -- Cast Color Selector
+        CAST_COLOR_LABEL       = "Cast color",
+        CAST_COLOR_AUTO        = "Auto",
+        CAST_COLOR_AUTO_TIP    = "Automatically adapts to your class & spell school (e.g. Priest Holy/Shadow, Warlock Fire, Frost Mage).",
+        CAST_COLOR_HOLY        = "Holy Gold",
+        CAST_COLOR_CELESTIAL   = "Pure Light",
+        CAST_COLOR_FIRE        = "Fire / Fel",
+        CAST_COLOR_FROST       = "Frost Blue",
+        CAST_COLOR_SHADOW      = "Shadow / Violet",
+        CAST_COLOR_NATURE      = "Nature Green",
+        CAST_COLOR_CRIMSON     = "Crimson Red",
+        MSG_CAST_COLOR_SET     = "Cast color set to: |cffE5E7EB%s|r.",
+        MSG_CAST_COLOR_USAGE   = "Usage: |cffDC2626/bc color [auto|holy|celestial|fire|frost|shadow|nature|crimson]|r",
 
         -- Switches / Checkboxes
         OPT_ENABLED            = "Enable Bloody Crit",
@@ -62,9 +76,10 @@ local LOCALES = {
 
         -- Strata selector
         OPT_STRATA             = "Overlay layer",
-        OPT_STRATA_TIP         = "Background stays behind all UI frames; Low sits slightly above background frames.",
-        STRATA_BACKGROUND      = "Background",
-        STRATA_LOW             = "Low",
+        OPT_STRATA_TIP         = "Front renders above action bars, keybinds & auras (still click-through). Mid sits behind menus; Back stays behind all UI.",
+        STRATA_FRONT           = "Front",
+        STRATA_MID             = "Mid",
+        STRATA_BACKGROUND      = "Back",
 
         -- Sliders
         SLIDER_OPACITY         = "Max Opacity",
@@ -129,7 +144,21 @@ local LOCALES = {
         THEME_BLOOD_TIP        = "Sang artériel translucide projeté sur la vitre avec coulures gravitaires réalistes.",
         THEME_POISON_TIP       = "Gouttes et coulures de venin vert lime translucide sur la vitre de l'écran.",
         THEME_MIX_TIP          = "Idéal Voleur : poison sur critiques Nature (ex. Poison instantané) et alternance 50/50 sang/poison sur les critiques physiques.",
-        THEME_CAST_TIP         = "Éclats lumineux et étincelles pour casters adaptés à votre classe et école de magie (Paladin/Prêtre doré, Démo orange ardent, Mage Givre bleu, Feu, Arcane…).",
+        THEME_CAST_TIP         = "Éclats lumineux et étincelles adaptés à votre classe et école de magie, ou choisissez une couleur ci-dessous.",
+
+        -- Cast Color Selector
+        CAST_COLOR_LABEL       = "Couleur Cast",
+        CAST_COLOR_AUTO        = "Auto",
+        CAST_COLOR_AUTO_TIP    = "S'adapte automatiquement à votre classe et école de sort (Prêtre Lumière/Ombre, Démo Feu, Mage Givre...).",
+        CAST_COLOR_HOLY        = "Lumière / Or",
+        CAST_COLOR_CELESTIAL   = "Blanc Pur",
+        CAST_COLOR_FIRE        = "Feu / Orange",
+        CAST_COLOR_FROST       = "Givre / Bleu",
+        CAST_COLOR_SHADOW      = "Ombre / Violet",
+        CAST_COLOR_NATURE      = "Nature / Vert",
+        CAST_COLOR_CRIMSON     = "Écarlate / Rouge",
+        MSG_CAST_COLOR_SET     = "Couleur Cast définie sur : |cffE5E7EB%s|r.",
+        MSG_CAST_COLOR_USAGE   = "Utilisation : |cffDC2626/bc color [auto|holy|celestial|fire|frost|shadow|nature|crimson]|r",
 
         -- Switches / Checkboxes
         OPT_ENABLED            = "Activer Bloody Crit",
@@ -162,9 +191,10 @@ local LOCALES = {
 
         -- Strata selector
         OPT_STRATA             = "Plan d'affichage",
-        OPT_STRATA_TIP         = "Arrière-plan reste derrière toute l'interface ; Bas s'affiche légèrement au-dessus.",
-        STRATA_BACKGROUND      = "Arrière-plan",
-        STRATA_LOW             = "Bas",
+        OPT_STRATA_TIP         = "Devant s'affiche par-dessus les barres d'action, raccourcis et auras (sans jamais bloquer les clics). Moyen passe sous les menus ; Fond reste derrière l'UI.",
+        STRATA_FRONT           = "Devant",
+        STRATA_MID             = "Moyen",
+        STRATA_BACKGROUND      = "Fond",
 
         -- Sliders
         SLIDER_OPACITY         = "Opacité max",

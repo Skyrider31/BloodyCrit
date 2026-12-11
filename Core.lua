@@ -8,6 +8,7 @@ ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetada
 ns.DEFAULTS = {
     enabled       = true,
     theme         = "blood",      -- "blood", "poison", "mix", or "cast"
+    castColor     = "auto",       -- "auto", "holy", "celestial", "fire", "frost", "shadow", "nature", "crimson"
     includeDots   = false,
     scaleByDamage = true,
     enableDrips   = true,
@@ -15,11 +16,12 @@ ns.DEFAULTS = {
     playSound     = false,
     showMinimap   = true,
     minimapAngle  = 225,
-    strata        = "BACKGROUND", -- "BACKGROUND" or "LOW"
-    maxOpacity    = 0.35,         -- 0.10 .. 1.00
-    splatterSize  = 0.70,         -- 0.30 .. 1.50
-    deadZone      = 0.35,         -- 0.00 .. 0.60
-    duration      = 2.00,         -- 0.80 .. 4.00
+    strata        = "TOOLTIP",    -- "TOOLTIP" (Front), "HIGH" (Mid), or "BACKGROUND" (Back)
+    strataVersion = 2,
+    maxOpacity    = 0.90,         -- 0.10 .. 1.00
+    splatterSize  = 1.45,         -- 0.30 .. 2.00
+    deadZone      = 0.20,         -- 0.00 .. 0.60
+    duration      = 2.50,         -- 0.80 .. 4.00
     lang          = nil,          -- auto-detected via GetLocale() on first launch
     windowPos     = nil,
 }
@@ -64,12 +66,30 @@ local function ApplyDefaultsAndValidate(db)
         db.theme = ns.DEFAULTS.theme
     end
 
-    if db.strata ~= "BACKGROUND" and db.strata ~= "LOW" then
+    local validCastColors = {
+        auto = true, holy = true, celestial = true, fire = true,
+        frost = true, shadow = true, nature = true, crimson = true,
+    }
+    if not validCastColors[db.castColor] then
+        db.castColor = ns.DEFAULTS.castColor
+    end
+
+    -- Migrate legacy strata defaults (BACKGROUND/LOW/FULLSCREEN) to TOOLTIP top-most foreground layer
+    if (tonumber(db.strataVersion) or 0) < 2 then
+        db.strata = "TOOLTIP"
+        db.strataVersion = 2
+    end
+    if db.strata == "LOW" then
+        db.strata = "HIGH"
+    elseif db.strata == "FULLSCREEN" then
+        db.strata = "TOOLTIP"
+    end
+    if db.strata ~= "TOOLTIP" and db.strata ~= "HIGH" and db.strata ~= "BACKGROUND" then
         db.strata = ns.DEFAULTS.strata
     end
 
     db.maxOpacity   = Clamp(tonumber(db.maxOpacity) or ns.DEFAULTS.maxOpacity, 0.10, 1.00)
-    db.splatterSize = Clamp(tonumber(db.splatterSize) or ns.DEFAULTS.splatterSize, 0.30, 1.50)
+    db.splatterSize = Clamp(tonumber(db.splatterSize) or ns.DEFAULTS.splatterSize, 0.30, 2.00)
     db.deadZone     = Clamp(tonumber(db.deadZone) or ns.DEFAULTS.deadZone, 0.00, 0.60)
     db.duration     = Clamp(tonumber(db.duration) or ns.DEFAULTS.duration, 0.80, 4.00)
 end
@@ -140,6 +160,79 @@ local THEME_MESSAGES = {
     mix    = "MSG_THEME_MIX",
     cast   = "MSG_THEME_CAST",
 }
+
+local CAST_COLOR_ALIASES = {
+    auto        = "auto",
+    classe      = "auto",
+    class       = "auto",
+    holy        = "holy",
+    gold        = "holy",
+    ["or"]      = "holy",
+    lumiere     = "holy",
+    ["lumière"] = "holy",
+    light       = "holy",
+    celestial   = "celestial",
+    white       = "celestial",
+    blanc       = "celestial",
+    pure        = "celestial",
+    fire        = "fire",
+    feu         = "fire",
+    orange      = "fire",
+    fel         = "fire",
+    warlock     = "fire",
+    frost       = "frost",
+    givre       = "frost",
+    ice         = "frost",
+    blue        = "frost",
+    bleu        = "frost",
+    shadow      = "shadow",
+    ombre       = "shadow",
+    violet      = "shadow",
+    purple      = "shadow",
+    arcane      = "shadow",
+    nature      = "nature",
+    green       = "nature",
+    vert        = "nature",
+    crimson     = "crimson",
+    red         = "crimson",
+    rouge       = "crimson",
+    sang        = "crimson",
+}
+
+local CAST_COLOR_LABELS = {
+    auto      = "CAST_COLOR_AUTO",
+    holy      = "CAST_COLOR_HOLY",
+    celestial = "CAST_COLOR_CELESTIAL",
+    fire      = "CAST_COLOR_FIRE",
+    frost     = "CAST_COLOR_FROST",
+    shadow    = "CAST_COLOR_SHADOW",
+    nature    = "CAST_COLOR_NATURE",
+    crimson   = "CAST_COLOR_CRIMSON",
+}
+
+function ns.SetCastColor(color, silent)
+    local normalized = color and CAST_COLOR_ALIASES[string.lower(color)] or nil
+    if not normalized then
+        return false
+    end
+    if ns.db then
+        ns.db.castColor = normalized
+    end
+    if ns.ApplyUITheme then
+        ns.ApplyUITheme()
+    end
+    if ns.RefreshUIValues then
+        ns.RefreshUIValues()
+    end
+    if ns.UpdateMinimapButton then
+        ns.UpdateMinimapButton()
+    end
+    if not silent then
+        local colorName = ns.L(CAST_COLOR_LABELS[normalized] or "CAST_COLOR_AUTO")
+        ns.Print(string.format(ns.L("MSG_CAST_COLOR_SET"), colorName))
+    end
+    return true
+end
 
 function ns.SetTheme(theme, silent)
     local normalized = theme and THEME_ALIASES[string.lower(theme)] or nil
@@ -218,6 +311,10 @@ local function HandleSlashCommand(input)
     elseif cmd == "theme" then
         if not ns.SetTheme(arg) then
             ns.Print(ns.L("MSG_THEME_USAGE"))
+        end
+    elseif cmd == "color" or cmd == "couleur" then
+        if not ns.SetCastColor(arg) then
+            ns.Print(ns.L("MSG_CAST_COLOR_USAGE"))
         end
     elseif cmd == "blood" or cmd == "poison" or cmd == "mix" or cmd == "cast" or cmd == "caster" or cmd == "light" or cmd == "lumiere" then
         ns.SetTheme(cmd)

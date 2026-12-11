@@ -63,9 +63,19 @@ local SCHOOL_COLORS = {
     { mask = 64, r = 0.90, g = 0.50, b = 1.00 }, -- Arcane (ethereal lavender-pink)
 }
 
--- Class-aware signature light palettes for Cast mode:
--- Used as primary tint when class has a strong thematic identity (e.g. Paladin/Priest Holy Light,
--- Warlock molten demonic orange) or as smart fallback when schoolMask is Physical/unavailable (e.g. 16001)
+-- Manual Cast Color presets (user-selectable in /bc UI or via /bc color)
+local CAST_COLOR_PRESETS = {
+    holy      = { { 1.00, 0.89, 0.38 }, { 1.00, 0.96, 0.68 } }, -- Radiant Holy Gold
+    celestial = { { 1.00, 0.98, 0.92 }, { 0.92, 0.96, 1.00 } }, -- Pure Celestial White-Light
+    fire      = { { 1.00, 0.46, 0.12 }, { 1.00, 0.62, 0.18 } }, -- Molten Fire / Demonic Orange
+    frost     = { { 0.24, 0.78, 1.00 }, { 0.48, 0.88, 1.00 } }, -- Crystalline Frost Blue
+    shadow    = { { 0.72, 0.34, 1.00 }, { 0.88, 0.50, 1.00 } }, -- Shadow / Arcane Violet
+    nature    = { { 0.56, 0.94, 0.26 }, { 0.74, 0.98, 0.46 } }, -- Luminous Emerald Nature
+    crimson   = { { 1.00, 0.24, 0.30 }, { 1.00, 0.44, 0.36 } }, -- Intense Blood Crimson
+}
+ns.CAST_COLOR_PRESETS = CAST_COLOR_PRESETS
+
+-- Class-aware signature light palettes for Cast mode (used when castColor == "auto"):
 local CLASS_CAST_PALETTES = {
     PALADIN = {
         alwaysClass = true, -- Paladin crits always shine as radiant Holy Light
@@ -75,14 +85,17 @@ local CLASS_CAST_PALETTES = {
         },
     },
     PRIEST = {
-        alwaysClass = false, -- Holy/Disc shines pure Light; Shadow spells still glow violet
+        alwaysClass = false,
+        -- Priest sticks to Holy Light (gold/white) or Shadow (violet) — never Frost Mage blue from wands/shared targets
+        allowedSchools = { [2] = true, [32] = true },
         colors = {
-            { 1.00, 0.94, 0.64 }, -- Pure radiant Light
-            { 1.00, 0.88, 0.44 }, -- Warm golden Holy flare
+            { 1.00, 0.92, 0.54 }, -- Radiant golden Holy Light
+            { 1.00, 0.97, 0.78 }, -- Pure celestial Light
         },
     },
     WARLOCK = {
-        alwaysClass = false, -- Warlock leans molten demonic orange-ember (even on Shadow/default!)
+        alwaysClass = false,
+        allowedSchools = { [4] = true, [32] = true },
         shadowOverride = { 1.00, 0.44, 0.12 }, -- Fiery hellfire orange for Warlock crits
         colors = {
             { 1.00, 0.46, 0.12 }, -- Molten demonic orange
@@ -256,19 +269,36 @@ local function GetPlayerClassToken()
 end
 
 function ns.GetPlayerClassCastAccent()
+    local overrideKey = ns.db and ns.db.castColor
+    if overrideKey and overrideKey ~= "auto" then
+        local preset = CAST_COLOR_PRESETS[overrideKey]
+        if preset and preset[1] then
+            return preset[1]
+        end
+    end
     local cls = GetPlayerClassToken()
     local profile = cls and CLASS_CAST_PALETTES[cls]
     if profile and profile.colors and profile.colors[1] then
         return profile.colors[1]
     end
-    return { 0.220, 0.741, 0.973 }
+    return { 1.00, 0.89, 0.44 }
 end
 
 local function ResolveLightColor(schoolMask, isTest)
+    -- 1. Explicit user Cast color override always takes highest priority
+    local overrideKey = ns.db and ns.db.castColor
+    if overrideKey and overrideKey ~= "auto" then
+        local preset = CAST_COLOR_PRESETS[overrideKey]
+        if preset and #preset > 0 then
+            local c = preset[math_random(1, #preset)]
+            return c[1], c[2], c[3]
+        end
+    end
+
     local cls = GetPlayerClassToken()
     local profile = cls and CLASS_CAST_PALETTES[cls]
 
-    -- On Test Crit, preview the player's own class signature palette!
+    -- 2. On Test Crit in Auto mode, preview the player's own class signature palette
     if isTest and (not schoolMask or schoolMask == 0) then
         if profile and profile.colors and #profile.colors > 0 then
             testSchoolCycle = (testSchoolCycle % #profile.colors) + 1
@@ -280,13 +310,13 @@ local function ResolveLightColor(schoolMask, isTest)
         return s.r, s.g, s.b
     end
 
-    -- Class-locked iconic light (e.g. Paladin always radiates Holy Light)
+    -- 3. Class-locked iconic light (e.g. Paladin always radiates Holy Light)
     if profile and profile.alwaysClass and profile.colors and #profile.colors > 0 then
         local c = profile.colors[math_random(1, #profile.colors)]
         return c[1], c[2], c[3]
     end
 
-    -- Spell-school detection with class-specific thematic overrides (Warlock demonic orange, Shaman lightning blue)
+    -- 4. Spell-school detection with class-specific thematic overrides & school filter
     if schoolMask and type(schoolMask) == "number" and schoolMask > 1 then
         if profile and profile.shadowOverride and ((bit_band and bit_band(schoolMask, 32) ~= 0) or schoolMask == 32) then
             local c = profile.shadowOverride
@@ -298,19 +328,22 @@ local function ResolveLightColor(schoolMask, isTest)
         end
 
         local rSum, gSum, bSum, hits = 0, 0, 0, 0
+        local allowed = profile and profile.allowedSchools
         for i = 1, #SCHOOL_COLORS do
             local s = SCHOOL_COLORS[i]
-            local matched
-            if bit_band then
-                matched = bit_band(schoolMask, s.mask) ~= 0
-            else
-                matched = (schoolMask == s.mask)
-            end
-            if matched then
-                rSum = rSum + s.r
-                gSum = gSum + s.g
-                bSum = bSum + s.b
-                hits = hits + 1
+            if not allowed or allowed[s.mask] then
+                local matched
+                if bit_band then
+                    matched = bit_band(schoolMask, s.mask) ~= 0
+                else
+                    matched = (schoolMask == s.mask)
+                end
+                if matched then
+                    rSum = rSum + s.r
+                    gSum = gSum + s.g
+                    bSum = bSum + s.b
+                    hits = hits + 1
+                end
             end
         end
         if hits > 0 then
@@ -318,9 +351,9 @@ local function ResolveLightColor(schoolMask, isTest)
         end
     end
 
-    -- Smart fallback when schoolMask is Physical or unavailable: use the player's own class color!
+    -- 5. Smart fallback when schoolMask is Physical/wand/filtered/unavailable: player's own class palette
     if profile and profile.colors and #profile.colors > 0 then
-        local c = profile.colors[1]
+        local c = profile.colors[math_random(1, #profile.colors)]
         return c[1], c[2], c[3]
     end
 
@@ -900,7 +933,9 @@ function ns.ApplyEngineSettings()
         return
     end
     if overlayFrame then
-        overlayFrame:SetFrameStrata(ns.db.strata or "BACKGROUND")
+        local strata = ns.db.strata or "TOOLTIP"
+        overlayFrame:SetFrameStrata(strata)
+        overlayFrame:SetFrameLevel(strata == "TOOLTIP" and 500 or (strata == "HIGH" and 50 or 0))
     end
     if eventFrame then
         if ns.db.enabled then
@@ -1069,16 +1104,17 @@ function ns.InitEngine()
         return
     end
 
-    -- Non-blocking full-screen overlay
+    -- Non-blocking full-screen overlay (top-most foreground glass by default, always click-through)
+    local initStrata = (ns.db and ns.db.strata) or "TOOLTIP"
     overlayFrame = CreateFrame("Frame", "BloodyCritOverlay", UIParent)
     overlayFrame:SetAllPoints(UIParent)
-    overlayFrame:SetFrameStrata((ns.db and ns.db.strata) or "BACKGROUND")
-    overlayFrame:SetFrameLevel(0)
+    overlayFrame:SetFrameStrata(initStrata)
+    overlayFrame:SetFrameLevel(initStrata == "TOOLTIP" and 500 or (initStrata == "HIGH" and 50 or 0))
     overlayFrame:EnableMouse(false)
 
     -- Pre-allocate 28 reusable Texture objects (zero allocation during combat)
     for i = 1, POOL_SIZE do
-        local tex = overlayFrame:CreateTexture(nil, "ARTWORK", nil, (i % 8) - 4)
+        local tex = overlayFrame:CreateTexture(nil, "OVERLAY", nil, (i % 8) - 4)
         tex:SetBlendMode("BLEND")
         tex:Hide()
         pool[i] = {
@@ -1102,11 +1138,11 @@ function ns.InitEngine()
 
     -- Pre-allocate 48 reusable directional gravity drip rivulets (CreateLine trail + rotated bead head)
     for i = 1, DRIP_POOL_SIZE do
-        local trailLine = overlayFrame:CreateLine(nil, "ARTWORK", nil, 4)
+        local trailLine = overlayFrame:CreateLine(nil, "OVERLAY", nil, 5)
         trailLine:SetBlendMode("BLEND")
         trailLine:Hide()
 
-        local headTex = overlayFrame:CreateTexture(nil, "ARTWORK", nil, 5)
+        local headTex = overlayFrame:CreateTexture(nil, "OVERLAY", nil, 6)
         headTex:SetBlendMode("BLEND")
         headTex:Hide()
 
