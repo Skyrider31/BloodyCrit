@@ -3,6 +3,7 @@
 ## Notes: Visceral dark Warcraft-style blood splatters on critical strikes (EN/FR)
 ## Author: Robin
 ## Version: @project-version@
+## X-Curse-Project-ID: 1867351
 ## SavedVariables: BloodyCritDB
 
 Core.lua
