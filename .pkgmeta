@@ -1,0 +1,7 @@
+package-as: BloodyCrit
+
+ignore:
+  - .gitignore
+  - .pkgmeta
+  - README.md
+  - generate_textures.py
