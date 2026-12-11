@@ -1,13 +1,6 @@
-<p align="center">
-  <img src="CurseForge_Assets/curseforge_logo.png" alt="Bloody Crit Logo" width="160" />
-</p>
+# Bloody Crit
 
-<h1 align="center">Bloody Crit</h1>
-
-<p align="center">
-  <strong>100% useless, 100% fun (+0 DPS, pure dopamine)</strong><br />
-  Dynamic blood splatters, acid-lime poison splashes, directional gravity drips, and class-colored optical spell flares on every critical strike in World of Warcraft.
-</p>
+**100% useless, 100% fun (+0 DPS, pure dopamine)** — Dynamic blood splatters, acid-lime poison splashes, directional gravity drips, and class-colored optical spell flares on every critical strike in World of Warcraft.
 
 ---
 
